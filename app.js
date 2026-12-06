@@ -207,7 +207,7 @@ function loadFlows() {
     if (raw) {
       // Drop moves that no longer exist; drop flows left empty by that.
       const saved = JSON.parse(raw)
-        .map((f) => ({ ...f, items: f.items.filter((i) => exById[i.exId]).map((i) => ({ ...i, dur: snapDur(i.dur) })) }))
+        .map((f) => ({ ...f, items: f.items.filter((i) => exById[i.exId]).map((i) => ({ ...i, dur: exById[i.exId].fixedDur || snapDur(i.dur) })) }))
         .filter((f) => f.items.length);
       if (saved.length) return saved;
     }
@@ -442,6 +442,12 @@ function startDrag(e) {
   handle.addEventListener("pointercancel", end);
 }
 
+// The shared time of the adjustable moves, or null if they differ. Fixed-length moves don't count.
+function sameDur() {
+  const free = draft.items.filter((it) => !exById[it.exId].fixedDur);
+  return free.length && free.every((it) => it.dur === free[0].dur) ? free[0].dur : null;
+}
+
 function drawBuilder(quiet = false) {
   const items = draft.items.map((it, i) => {
     const ex = exById[it.exId];
@@ -457,7 +463,7 @@ function drawBuilder(quiet = false) {
           <div class="tools">
             <button data-del="${i}" aria-label="Remove">${ICON.trash}</button>
           </div>
-          ${segToggle(`data-dur="${i}"`, it.dur)}
+          ${ex.fixedDur ? `<div class="fixed-dur">${ex.fixedDur}s</div>` : segToggle(`data-dur="${i}"`, it.dur)}
         </div>
       </div>`;
   }).join("");
@@ -471,7 +477,7 @@ function drawBuilder(quiet = false) {
     <input class="title-input" id="title" placeholder="Name your flow" value="${esc(draft.name)}" maxlength="40" />
     ${draft.items.length > 1 ? `<div class="row-setting">
       <label>Set all moves</label>
-      ${segToggle("data-all", draft.items.every((it) => it.dur === draft.items[0].dur) ? draft.items[0].dur : null)}
+      ${segToggle("data-all", sameDur())}
     </div>` : ""}
     <div class="items">${items}</div>
     <button class="btn btn-ghost add-btn" id="add">+ Add exercise</button>
@@ -501,10 +507,8 @@ function drawBuilder(quiet = false) {
   };
   // Update the "set all" toggle and the total in place (a full redraw would replay the fade-in).
   const later = () => {
-    const first = draft.items[0]?.dur;
-    const same = draft.items.every((it) => it.dur === first);
     const all = $app.querySelector("[data-all]")?.parentElement;
-    if (all) slide(all, same ? first : null);
+    if (all) slide(all, sameDur());
     const total = $app.querySelector(".builder-foot .total");
     if (total && draft.items.length) total.textContent = `Total ≈ ${fmtLong(flowSeconds(draft))}`;
   };
@@ -516,7 +520,7 @@ function drawBuilder(quiet = false) {
   });
   $app.querySelectorAll("[data-all]").forEach((b) => b.onclick = () => {
     const v = +b.dataset.v;
-    draft.items.forEach((it) => (it.dur = v));
+    draft.items.forEach((it) => (it.dur = exById[it.exId].fixedDur || v));
     $app.querySelectorAll(".seg").forEach((seg) => slide(seg, v));
     later();
   });
@@ -606,7 +610,7 @@ function openLibrary() {
   $sheet.querySelectorAll("[data-add]").forEach((b) => b.onclick = () => {
     const id = b.dataset.add;
     if (draft.items.some((it) => it.exId === id)) draft.items = draft.items.filter((it) => it.exId !== id);
-    else draft.items.push({ exId: id, dur: DEFAULT_DUR });
+    else draft.items.push({ exId: id, dur: exById[id].fixedDur || DEFAULT_DUR });
     refresh();
     const c = b.querySelector(".count");
     c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump");
@@ -703,16 +707,19 @@ function drawPlayerShell() {
 }
 
 // Moves with two directions: show one way, then switch halfway through the work time.
+// Moves can also name their halves (e.g. lymphatic tapping changes body area instead of direction).
+const dirLabel = (ex, k) => ex.dirs[k].label || `Direction ${k + 1}`;
 function setDirection(ex, k) {
   const d = ex.dirs[k];
-  player.fig.setPoses(d.poses, { ...exOpts(ex), pass: d.pass || [] });
+  player.fig.setPoses(d.poses, { ...exOpts(ex), front: d.front ?? ex.front, pass: d.pass || [] });
+  document.getElementById("side").innerHTML = `<span class="side-pill">${esc(dirLabel(ex, k)).toUpperCase()}</span>`;
+  if (d.cue) document.getElementById("cue").textContent = d.cue;
 }
 function switchDirection(s) {
   player.dirSwitched = true;
   setDirection(s.ex, 1);
-  document.getElementById("side").innerHTML = `<span class="side-pill">DIRECTION 2</span>`;
   const toast = document.getElementById("toast");
-  toast.textContent = "↻ Switch direction";
+  toast.textContent = s.ex.dirs[1].label ? `→ ${s.ex.dirs[1].label}` : "↻ Switch direction";
   toast.classList.remove("show"); void toast.offsetWidth; toast.classList.add("show");
   vibrate([80, 60, 80]);
   cue("ding");
@@ -729,7 +736,7 @@ function enterStep() {
   document.getElementById("ringbar").classList.toggle("rest", s.type !== "work");
   document.getElementById("exname").textContent = s.ex.name;
   document.getElementById("side").innerHTML = s.side ? `<span class="side-pill">${s.side.toUpperCase()}</span>`
-    : s.type === "work" && s.ex.dirs ? `<span class="side-pill">DIRECTION 1</span>` : "";
+    : "";
   document.getElementById("cue").textContent = s.type === "work" ? s.ex.cue : s.type === "switch" ? "Swap to the other side." : s.ex.cue;
   document.getElementById("counter").textContent = `${s.idx + 1}/${player.flow.items.length}`;
   player.dirSwitched = false;

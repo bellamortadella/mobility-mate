@@ -337,6 +337,21 @@ const NECK_U = [[103, 82], [108, 86], [120, 88], [132, 86], [137, 82], [132, 86]
 // Neck circles: one way round. The player reverses it halfway through.
 const NECK_CIRCLE = [{ ...FRONT, head: [131, 34] }, { ...FRONT, head: [120, 38] }, { ...FRONT, head: [109, 34] }, { ...FRONT, head: [120, 25] }];
 
+// Lymphatic tapping (front view). Each move is 60s: the area changes at the 30s ding.
+const sym = (p) => ({ ...FRONT, ...p, eB: [240 - p.eA[0], p.eA[1]], hB: [240 - p.hA[0], p.hA[1]] });
+const TAP_COLLAR = sym({ eA: [150, 70], hA: [132, 58] });
+const TAP_NECK = sym({ eA: [152, 60], hA: [129, 46] });
+const TAP_CHEST = sym({ eA: [142, 86], hA: [128, 70] });
+const TAP_PIT = { ...FRONT, eB: [92, 36], hB: [98, 10], eA: [132, 82], hA: [108, 58] };
+const TAP_BELLY = sym({ eA: [142, 84], hA: [128, 94] });
+const TAP_GROIN = sym({ eA: [144, 90], hA: [132, 112] });
+// Knees + legs half is shown side-on: soft knees, fold forward, tap the knees then the shins.
+const TAP_KNEE = { hip: [108, 102], mid: [134, 98], neck: [158, 106], head: [174, 120],
+  eA: [154, 130], hA: [134, 142], eB: [150, 132], hB: [130, 144],
+  kA: [128, 142], fA: [120, 182], kB: [124, 142], fB: [116, 182] };
+const TAP_SHIN = { ...TAP_KNEE, mid: [134, 104], neck: [154, 122], head: [162, 142],
+  eA: [146, 148], hA: [128, 168], eB: [142, 150], hB: [124, 168] };
+
 const EXERCISES = [
   { id: "body-bounces", name: "Body Bounces", front: true,
     cue: "Stay loose. Small, springy hops.",
@@ -453,6 +468,20 @@ const EXERCISES = [
   { id: "neck-rolls", name: "Neck Rolls", front: true,
     cue: "Sit on the heels, arms out wide. Roll the head side, down and up to the other side.",
     poses: NECK_U, pass: [1, 2, 3, 5, 6, 7], stepMs: 700 },
+  { id: "lymph-upper", name: "Lymphatic Tapping · Upper", front: true, fixedDur: 60,
+    cue: "Light, quick taps with the fingertips. Breathe slowly.",
+    poses: [TAP_COLLAR, TAP_NECK], stepMs: 380,
+    dirs: [
+      { label: "Collarbones + neck", cue: "Tap along the collarbones and up the sides of the neck.", poses: [TAP_COLLAR, TAP_NECK] },
+      { label: "Armpits + chest", cue: "Tap the chest, then lift an arm and tap into the armpit. Swap arms.", poses: [TAP_CHEST, TAP_PIT, TAP_CHEST, mirror(TAP_PIT)] },
+    ] },
+  { id: "lymph-lower", name: "Lymphatic Tapping · Lower", front: true, fixedDur: 60,
+    cue: "Light, quick taps with the fingertips. Breathe slowly.",
+    poses: [TAP_BELLY, TAP_GROIN], stepMs: 380,
+    dirs: [
+      { label: "Abdomen + groin", cue: "Tap around the belly, then down into the creases of the hips.", poses: [TAP_BELLY, TAP_GROIN] },
+      { label: "Knees + legs", front: false, cue: "Soft knees, fold forward. Tap around the knees and down the legs.", poses: [TAP_KNEE, TAP_SHIN] },
+    ] },
 ];
 
 // Home screen logo: the original cat-cow on all fours (reads as "ML").
@@ -478,6 +507,7 @@ const GROUP_TAGS = {
   "trunk-rotations": "s u", "side-bends": "s u", "seated-fold-reach": "u l", "seated-cat-cow": "u",
   "couch-arm-side-bend": "u", "hip-switches": "f l", "shoulder-floor-taps": "f u", "angel-wings": "f u",
   "happy-baby": "f l", "neck-rolls": "f u",
+  "lymph-upper": "s u", "lymph-lower": "s l",
 };
 EXERCISES.forEach((ex) => { ex.groups = (GROUP_TAGS[ex.id] || "").split(" ").filter(Boolean); });
 
