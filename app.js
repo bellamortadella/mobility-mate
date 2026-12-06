@@ -294,7 +294,21 @@ function tone(freq, start, dur, gain = 0.3) {
   o.connect(g).connect(actx.destination);
   o.start(t); o.stop(t + dur + 0.02);
 }
+// Bell: instant attack, long natural decay, plus two quieter overtones for the "ding".
+function bell(freq, start, gain = 0.3, decay = 1.1) {
+  const t = actx.currentTime + start;
+  [[1, gain, decay], [2.76, gain * 0.28, decay * 0.45], [5.4, gain * 0.1, decay * 0.25]].forEach(([m, g0, d]) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine"; o.frequency.value = freq * m;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(g0, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + d + 0.05);
+  });
+}
 const CUES = {
+  ding: () => { bell(1319, 0, 0.32); bell(1319, 0.22, 0.26); },     // switch direction: ding-ding
   count: () => tone(880, 0, 0.09),                                   // 3, 2, 1
   work: () => { tone(880, 0, 0.11); tone(1320, 0.12, 0.22, 0.34); }, // new exercise: rising
   rest: () => { tone(988, 0, 0.11, 0.24); tone(740, 0.12, 0.2, 0.22); }, // rest / switch: falling
@@ -667,6 +681,7 @@ function drawPlayerShell() {
             <circle class="ring-bar" id="ringbar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0" />
           </svg>
           <div class="ring-fig" id="ringfig"></div>
+          <div class="toast" id="toast" aria-live="assertive"></div>
         </div>
         <div class="time" id="time"></div>
         <div class="ex-name" id="exname"></div>
@@ -687,6 +702,22 @@ function drawPlayerShell() {
   document.getElementById("prev").onclick = () => goStep(player.elapsed > 2 || player.i === 0 ? player.i : player.i - 1);
 }
 
+// Moves with two directions: show one way, then switch halfway through the work time.
+function setDirection(ex, k) {
+  const d = ex.dirs[k];
+  player.fig.setPoses(d.poses, { ...exOpts(ex), pass: d.pass || [] });
+}
+function switchDirection(s) {
+  player.dirSwitched = true;
+  setDirection(s.ex, 1);
+  document.getElementById("side").innerHTML = `<span class="side-pill">DIRECTION 2</span>`;
+  const toast = document.getElementById("toast");
+  toast.textContent = "↻ Switch direction";
+  toast.classList.remove("show"); void toast.offsetWidth; toast.classList.add("show");
+  vibrate([80, 60, 80]);
+  cue("ding");
+}
+
 function enterStep() {
   const s = player.steps[player.i];
   player.elapsed = 0;
@@ -697,10 +728,14 @@ function enterStep() {
   phase.className = "phase" + (s.type === "work" ? "" : " rest");
   document.getElementById("ringbar").classList.toggle("rest", s.type !== "work");
   document.getElementById("exname").textContent = s.ex.name;
-  document.getElementById("side").innerHTML = s.side ? `<span class="side-pill">${s.side.toUpperCase()}</span>` : "";
+  document.getElementById("side").innerHTML = s.side ? `<span class="side-pill">${s.side.toUpperCase()}</span>`
+    : s.type === "work" && s.ex.dirs ? `<span class="side-pill">DIRECTION 1</span>` : "";
   document.getElementById("cue").textContent = s.type === "work" ? s.ex.cue : s.type === "switch" ? "Swap to the other side." : s.ex.cue;
   document.getElementById("counter").textContent = `${s.idx + 1}/${player.flow.items.length}`;
+  player.dirSwitched = false;
   player.fig.setPoses(s.ex.poses, exOpts(s.ex));
+  if (s.type === "work" && s.ex.dirs) setDirection(s.ex, 0);
+  document.getElementById("toast").classList.remove("show");
   // Mirror the figure for the right side so it reads as "the other leg"
   player.fig.svg.firstChild.setAttribute("transform", s.side === "Right" ? "translate(240 0) scale(-1 1)" : "");
   // Figure animates during work; holds start pose while resting/getting ready
@@ -735,6 +770,7 @@ function playerLoop(now) {
   const s = player.steps[player.i];
   const left = s.dur - player.elapsed;
   if (left <= 0) { goStep(player.i + 1); if (player) player.raf = requestAnimationFrame(playerLoop); return; }
+  if (s.type === "work" && s.ex.dirs && !player.dirSwitched && player.elapsed >= s.dur / 2) switchDirection(s);
 
   // Ring empties as time runs out
   document.getElementById("ringbar").setAttribute("stroke-dashoffset", (100 * player.elapsed / s.dur).toFixed(2));

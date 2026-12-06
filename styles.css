@@ -250,3 +250,16 @@ input { font: inherit; color: inherit; }
 .chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .chip.alt.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .lib-card[hidden] { display: none; }
+
+/* Player: "switch direction" banner over the ring */
+.toast {
+  position: absolute; left: 50%; top: 6%; transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+  background: var(--accent); color: #fff; font-weight: 800; font-size: 17px; white-space: nowrap;
+  padding: 10px 18px; border-radius: 999px; box-shadow: 0 8px 22px rgba(255, 90, 54, .35);
+}
+.toast.show { animation: toast 2.6s cubic-bezier(.2, .9, .3, 1.2) forwards; }
+@keyframes toast {
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(.85); }
+  10%, 80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -4px) scale(.98); }
+}

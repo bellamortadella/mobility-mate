@@ -1,4 +1,6 @@
 // Exercise library.
+// `dirs` (optional): two one-way loops for moves that change direction. The player shows
+// the first for half the time, then dings and switches to the second.
 // Each exercise has a list of poses. The stick figure flows through them in order
 // and loops back to the first (2 poses = back and forth).
 // Canvas is 240 x 200, ground at y = 184.
@@ -332,13 +334,16 @@ const HEELS = { hip: [120, 152], kA: [138, 180], fA: [132, 184], kB: [102, 180],
 const NECK_U = [[103, 82], [108, 86], [120, 88], [132, 86], [137, 82], [132, 86], [120, 88], [108, 86]]
   .map((head) => ({ ...HEELS, head }));
 
+// Neck circles: one way round. The player reverses it halfway through.
+const NECK_CIRCLE = [{ ...FRONT, head: [131, 34] }, { ...FRONT, head: [120, 38] }, { ...FRONT, head: [109, 34] }, { ...FRONT, head: [120, 25] }];
+
 const EXERCISES = [
   { id: "body-bounces", name: "Body Bounces", front: true,
     cue: "Stay loose. Small, springy hops.",
     poses: [BOUNCE_DOWN, shift(FRONT, 0, -12)], stepMs: 900 },
   { id: "neck-circles", name: "Neck Circles", front: true,
-    cue: "Slow circles. Let the head be heavy.",
-    poses: [{ ...FRONT, head: [131, 34] }, { ...FRONT, head: [120, 38] }, { ...FRONT, head: [109, 34] }, { ...FRONT, head: [120, 25] }] },
+    cue: "Slow circles. Let the head be heavy. Switch direction at the ding.",
+    poses: NECK_CIRCLE, dirs: [{ poses: NECK_CIRCLE }, { poses: [0, 3, 2, 1].map((i) => NECK_CIRCLE[i]) }] },
   { id: "body-waves", name: "Body Waves", front: false,
     cue: "Arms up, then roll down. Hands go forward, down and behind you.",
     poses: [WAVE_UP, WAVE_MID, WAVE_FOLD, WAVE_MID], pass: [1, 3] },
@@ -376,9 +381,10 @@ const EXERCISES = [
     cue: "Small hops. Hips twist one way, arms the other.",
     poses: [JUMP_TWIST, JUMP_AIR, mirror(JUMP_TWIST), JUMP_AIR], pass: [1, 3] },
   { id: "arm-circles", name: "Arm Circles", front: false,
-    cue: "Big, straight-arm circles. Forward, then reverse.",
+    cue: "Big, straight-arm circles. Forward, then reverse at the ding.",
     poses: [...CIRCLE_FWD, ...CIRCLE_BACK],
-    pass: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15], stepMs: 380, arcArms: true },
+    pass: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15], stepMs: 380, arcArms: true,
+    dirs: [{ poses: CIRCLE_FWD, pass: [1, 2, 3, 4, 5, 6, 7] }, { poses: CIRCLE_BACK, pass: [1, 2, 3, 4, 5, 6, 7] }] },
   { id: "aura-farmers", name: "Aura Farmers", front: true,
     cue: "Wide stance. Sweep the arms high, low through the middle, high the other side.",
     poses: [AURA_SIDE, AURA_MID, mirror(AURA_SIDE), AURA_MID], pass: [1, 3], arcArms: true },
@@ -401,11 +407,13 @@ const EXERCISES = [
     cue: "Long sit, bend the knees, drive the hips up. Flow back down.",
     poses: [LONG_SIT, BENT_SIT, TABLETOP, BENT_SIT], pass: [1, 3] },
   { id: "around-the-worlds", name: "Around the Worlds", front: true,
-    cue: "Wide stance, hands behind head. Circle the torso one way, then the other.",
+    cue: "Wide stance, hands behind head. Circle one way, then switch at the ding.",
     // From upright: circle down through the fold and back up, pause at the top, then circle the other way.
     poses: [ATW_UP, ATW_SIDE, ATW_LOW, ATW_FOLD, mirror(ATW_LOW), mirror(ATW_SIDE),
             ATW_UP, mirror(ATW_SIDE), mirror(ATW_LOW), ATW_FOLD, ATW_LOW, ATW_SIDE],
-    pass: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11], stepMs: 600 },
+    pass: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11], stepMs: 600,
+    dirs: [{ poses: [ATW_UP, ATW_SIDE, ATW_LOW, ATW_FOLD, mirror(ATW_LOW), mirror(ATW_SIDE)], pass: [1, 2, 3, 4, 5] },
+           { poses: [ATW_UP, mirror(ATW_SIDE), mirror(ATW_LOW), ATW_FOLD, ATW_LOW, ATW_SIDE], pass: [1, 2, 3, 4, 5] }] },
   { id: "golf-arms", name: "Golf Arms", front: true,
     cue: "Wide stance. One arm long and high, swing low through the middle, swap sides.",
     poses: [GOLF_ARMS, GOLF_MID, mirror(GOLF_ARMS), GOLF_MID], pass: [1, 3], arcArms: true },
